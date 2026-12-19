@@ -13,7 +13,14 @@ from .core import grab as _grab
 
 class Table:
     def __init__(self, rows: Iterable[dict] = ()):
-        self._rows: list[dict] = list(rows)
+        if isinstance(rows, dict):
+            raise TypeError(
+                "Table expects an iterable of dict rows, not a single dict. "
+                "Wrap one row as Table([row])."
+            )
+        self._rows = list(rows)
+        if any(not isinstance(row, dict) for row in self._rows):
+            raise TypeError("Table rows must be dicts")
 
     def __iter__(self) -> Iterator[dict]:
         return iter(self._rows)

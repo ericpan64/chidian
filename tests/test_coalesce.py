@@ -33,3 +33,8 @@ def test_strict_raises_when_no_path_exists():
 def test_strict_rejects_invalid_path_syntax():
     with mapping_context(strict=True), pytest.raises(ValueError):
         coalesce(CONDITION, "onset[[", "onsetDateTime")
+
+
+def test_strict_does_not_skip_traverse_through_none():
+    with mapping_context(strict=True), pytest.raises(ValueError):
+        coalesce({"a": None, "b": 1}, "a.x", "b")

@@ -81,6 +81,12 @@ grab(d, "users[*].name")       # Map over list
 grab(d, 'coding[system="http://snomed.info/sct"].code')  # Filter list items by field
 ```
 
+Paths that map over a list (`[*]`, or a key applied to a list) always return a list, even when the list has one item:
+
+```python
+grab({"users": [{"name": "a"}]}, "users[*].name")  # ["a"]
+```
+
 A filter `[field=value]` keeps list items whose `field` equals `value`, a double-quoted string or an integer. One match returns the value, several return a list, and none returns `None`. Filters nest:
 
 ```python
@@ -99,7 +105,7 @@ coalesce(d, "recordedDate", "onsetDateTime")
 coalesce(d, "name[0].text", "name[0].family", default="unknown")
 ```
 
-In strict mode, missing paths are skipped. `coalesce` raises `KeyError` only if none of the paths exist.
+In strict mode, missing paths are skipped. `coalesce` raises `KeyError` only if none of the paths exist. Invalid path syntax and traversal through `None` still raise.
 
 ## `DROP` — Conditional Removal
 
@@ -249,15 +255,15 @@ Joins, CSV, and Parquet are left to Polars: call `to_polars()` and continue ther
 
 Decorator that transforms a mapping function into a callable mapper.
 
-### `grab(data, path)`
+### `grab(data, path, default=None, apply=None)`
 
-Extract values using dot notation and bracket indexing:
+Extract values using dot notation and bracket indexing. `default` is used when the result is `None`. `apply` runs only when the result is not `None`.
 
 ```python
 grab(d, "user.name")           # Nested access
 grab(d, "items[0]")            # List index
 grab(d, "items[-1]")           # Negative index
-grab(d, "users[*].name")       # Map over list
+grab(d, "users[*].name")       # Map over list; always a list
 ```
 
 ## Design Philosophy

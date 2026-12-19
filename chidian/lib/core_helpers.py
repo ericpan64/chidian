@@ -8,8 +8,13 @@ from .parser import Path, PathSegmentType
 
 
 def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
-    """Traverse data structure according to path."""
+    """Traverse data structure according to path.
+
+    Paths that fan out over a list (`[*]`, or a key applied to a list) always
+    return a list, including when the list has one item.
+    """
     current = [data]
+    fanned_out = False
 
     for segment in path.segments:
         next_items: list[Any] = []
@@ -25,6 +30,7 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                 assert isinstance(segment.value, str)
                 result = _traverse_key(item, segment.value, strict)
                 if isinstance(item, list) and isinstance(result, list):
+                    fanned_out = True
                     next_items.extend(result)
                 else:
                     next_items.append(result)
@@ -42,6 +48,7 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
             elif segment.type == PathSegmentType.WILDCARD:
                 result = _traverse_wildcard(item, strict)
                 if isinstance(result, list):
+                    fanned_out = True
                     next_items.extend(result)
                 else:
                     next_items.append(result)
@@ -68,6 +75,8 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
 
         current = next_items
 
+    if fanned_out:
+        return current
     if len(current) == 1:
         return current[0]
     return current

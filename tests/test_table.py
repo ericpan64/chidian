@@ -16,6 +16,19 @@ def table():
     return Table(PATIENTS)
 
 
+def test_rejects_a_bare_dict_or_non_dict_rows():
+    with pytest.raises(TypeError, match="iterable of dict rows"):
+        Table({"id": "a"})
+    with pytest.raises(TypeError, match="rows must be dicts"):
+        Table(["id"])
+
+
+def test_one_entry_bundle_from_fan_out():
+    bundle = {"entry": [{"resource": {"id": "only", "resourceType": "Patient"}}]}
+    table = Table(grab(bundle, "entry[*].resource"))
+    assert table.to_list() == [{"id": "only", "resourceType": "Patient"}]
+
+
 def test_container_basics(table):
     assert len(table) == 4
     assert table[0]["id"] == "a"

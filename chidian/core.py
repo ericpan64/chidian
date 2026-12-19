@@ -41,7 +41,7 @@ def grab(
         grab(d, "user.name")           # Nested access
         grab(d, "items[0]")            # List index
         grab(d, "items[-1]")           # Negative index
-        grab(d, "users[*].name")       # Map over list
+        grab(d, "users[*].name")       # Map over list; always a list
     """
     strict = is_strict()
 
@@ -96,7 +96,7 @@ def coalesce(
     for path in paths:
         try:
             value = grab(source, path)
-        except (KeyError, IndexError, TypeError, ValueError):
+        except (KeyError, IndexError, TypeError):
             continue
         any_exists = True
         if value is not None:
