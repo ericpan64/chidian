@@ -2,16 +2,29 @@
 Helper functions for core grab operations.
 """
 
-from typing import Any, Callable, Optional, cast
+from typing import Any, Callable, Optional, Union, cast
 
 from .parser import Path, PathSegmentType
 
 
-def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
-    """Traverse data structure according to path.
+class _Missing:
+    """Sentinel for a path that does not exist (as opposed to an explicit None)."""
 
+    def __repr__(self) -> str:
+        return "MISSING"
+
+
+MISSING: Any = _Missing()
+
+
+def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
+    """
+    Traverse data structure according to path.
+
+    Returns MISSING if the path does not exist (non-strict mode only).
     Paths that fan out over a list (`[*]`, or a key applied to a list) always
-    return a list, including when the list has one item.
+    return a list, with missing elements as None. A filter turns one list into
+    the list of its matching items.
     """
     current = [data]
     fanned_out = False
@@ -20,10 +33,10 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
         next_items: list[Any] = []
 
         for item in current:
-            if item is None:
+            if item is None or item is MISSING:
                 if strict:
                     raise ValueError("Cannot traverse None value")
-                next_items.append(None)
+                next_items.append(MISSING)
                 continue
 
             if segment.type == PathSegmentType.KEY:
@@ -54,32 +67,29 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                     next_items.append(result)
 
             elif segment.type == PathSegmentType.TUPLE:
-                assert isinstance(segment.value, list)
-                result = _traverse_tuple(item, segment.value, strict)
+                paths = cast(tuple[Path, ...], segment.value)
+                result = _traverse_tuple(item, paths, strict)
                 next_items.append(result)
 
             elif segment.type == PathSegmentType.FILTER:
-                assert isinstance(segment.value, tuple)
-                field, value = segment.value
-                result = _traverse_wildcard(item, strict)
-                if isinstance(result, list):
-                    next_items.extend(
-                        x
-                        for x in result
-                        if isinstance(x, dict) and field in x and x[field] == value
+                field, value = cast(tuple[str, Union[str, int]], segment.value)
+                items = _traverse_wildcard(item, strict)
+                if items is MISSING:
+                    next_items.append(MISSING)
+                else:
+                    next_items.append(
+                        [
+                            x
+                            for x in items
+                            if isinstance(x, dict) and field in x and x[field] == value
+                        ]
                     )
-
-        if segment.type == PathSegmentType.FILTER and not next_items:
-            # No list item matched: the value is absent, not an empty list
-            return None
 
         current = next_items
 
     if fanned_out:
-        return current
-    if len(current) == 1:
-        return current[0]
-    return current
+        return [None if item is MISSING else item for item in current]
+    return current[0]
 
 
 def _traverse_key(data: Any, key: str, strict: bool) -> Any:
@@ -90,7 +100,7 @@ def _traverse_key(data: Any, key: str, strict: bool) -> Any:
         elif strict:
             raise KeyError(f"Key '{key}' not found")
         else:
-            return None
+            return MISSING
 
     elif isinstance(data, list):
         results = []
@@ -101,17 +111,17 @@ def _traverse_key(data: Any, key: str, strict: bool) -> Any:
                 elif strict:
                     raise KeyError(f"Key '{key}' not found in list element")
                 else:
-                    results.append(None)
+                    results.append(MISSING)
             elif strict:
                 raise TypeError("Expected dict in list but got different type")
             else:
-                results.append(None)
+                results.append(MISSING)
         return results
 
     elif strict:
         raise TypeError("Expected dict but got different type")
     else:
-        return None
+        return MISSING
 
 
 def _traverse_index(data: Any, idx: int, strict: bool) -> Any:
@@ -119,7 +129,7 @@ def _traverse_index(data: Any, idx: int, strict: bool) -> Any:
     if not isinstance(data, list):
         if strict:
             raise TypeError("Expected list but got different type")
-        return None
+        return MISSING
 
     length = len(data)
     actual_idx = idx if idx >= 0 else length + idx
@@ -129,7 +139,7 @@ def _traverse_index(data: Any, idx: int, strict: bool) -> Any:
     elif strict:
         raise IndexError(f"Index {idx} out of range")
     else:
-        return None
+        return MISSING
 
 
 def _traverse_slice(data: Any, start: int | None, end: int | None, strict: bool) -> Any:
@@ -137,7 +147,7 @@ def _traverse_slice(data: Any, start: int | None, end: int | None, strict: bool)
     if not isinstance(data, list):
         if strict:
             raise TypeError("Expected list but got different type")
-        return None
+        return MISSING
     return data[start:end]
 
 
@@ -146,16 +156,16 @@ def _traverse_wildcard(data: Any, strict: bool) -> Any:
     if not isinstance(data, list):
         if strict:
             raise TypeError("Expected list but got different type")
-        return None
+        return MISSING
     return data
 
 
-def _traverse_tuple(data: Any, paths: list[Path], strict: bool) -> tuple:
+def _traverse_tuple(data: Any, paths: tuple[Path, ...], strict: bool) -> tuple:
     """Traverse multiple paths and return as tuple."""
     results = []
     for path in paths:
         result = traverse_path(data, path, strict=strict)
-        results.append(result)
+        results.append(None if result is MISSING else result)
     return tuple(results)
 
 

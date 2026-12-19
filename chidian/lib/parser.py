@@ -7,7 +7,7 @@ as the primary parser implementation.
 
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import List, Optional, Union
+from typing import Optional, Union
 
 
 class PathSegmentType(Enum):
@@ -19,7 +19,7 @@ class PathSegmentType(Enum):
     FILTER = auto()
 
 
-@dataclass
+@dataclass(frozen=True)
 class PathSegment:
     """Represents a single segment in a path."""
 
@@ -29,7 +29,7 @@ class PathSegment:
         int,
         tuple[Optional[int], Optional[int]],
         tuple[str, Union[str, int]],
-        List["Path"],
+        tuple["Path", ...],
     ]
 
     @classmethod
@@ -49,28 +49,21 @@ class PathSegment:
         return cls(PathSegmentType.WILDCARD, "*")
 
     @classmethod
-    def tuple(cls, paths: List["Path"]) -> "PathSegment":
-        return cls(PathSegmentType.TUPLE, paths)
+    def tuple(cls, paths: list["Path"]) -> "PathSegment":
+        return cls(PathSegmentType.TUPLE, tuple(paths))
 
     @classmethod
     def filter(cls, field: str, value: Union[str, int]) -> "PathSegment":
         return cls(PathSegmentType.FILTER, (field, value))
 
 
-@dataclass
+@dataclass(frozen=True)
 class Path:
-    """Represents a parsed path expression."""
+    """A parsed path expression. Immutable, because parses are cached and shared."""
 
-    segments: List[PathSegment]
+    segments: tuple[PathSegment, ...]
 
 
-# Export the PEG parser as the main parser
-try:
-    from .get_dsl_parser import parse_path_peg as parse_path
-except ImportError:
-    # Fallback if PEG parser isn't available
-    def parse_path(path_str: str) -> Path:
-        raise NotImplementedError("PEG parser not available")
-
+from .get_dsl_parser import parse_path_peg as parse_path  # noqa: E402
 
 __all__ = ["Path", "PathSegment", "PathSegmentType", "parse_path"]

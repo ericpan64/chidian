@@ -95,19 +95,19 @@ def resources() -> Table:
 def encounter_row(d):
     return {
         "id": d["id"],
-        "patient": grab(d, "subject.reference", apply=ref_id) or DROP.THIS_OBJECT,
+        "patient": grab(d, "subject.reference", apply=ref_id, default=DROP.THIS_OBJECT),
         "start": grab(d, "period.start", apply=date_only),
         "code": coalesce(
-            d, f'type[0].coding[system="{SNOMED}"].code', "type[0].coding[0].code"
+            d, f'type[0].coding[system="{SNOMED}"][0].code', "type[0].coding[0].code"
         ),
         "description": coalesce(
             d,
             "type[0].coding[0].display",
-            f'type[0].coding[system="{SNOMED}"].display',
+            f'type[0].coding[system="{SNOMED}"][0].display',
             "type[0].text",
             default="Unknown",
         ),
-        "cost": str(grab(d, f'extension[url="{COST_URL}"].valueDecimal', default=0)),
+        "cost": str(grab(d, f'extension[url="{COST_URL}"][0].valueDecimal', default=0)),
     }
 
 
@@ -225,13 +225,13 @@ def test_nested_extension_values():
 
     @mapper
     def org_row(d):
-        stats = f'extension[url="{STATS_URL}"]'
+        stats = f'extension[url="{STATS_URL}"][0]'
         return {
-            "revenue": grab(d, f'{stats}.extension[url="revenue"].valueDecimal'),
+            "revenue": grab(d, f'{stats}.extension[url="revenue"][0].valueDecimal'),
             "utilization": grab(
-                d, f'{stats}.extension[url="utilization"].valueInteger'
+                d, f'{stats}.extension[url="utilization"][0].valueInteger'
             ),
-            "missing": grab(d, f'{stats}.extension[url="payroll"].valueDecimal'),
+            "missing": grab(d, f'{stats}.extension[url="payroll"][0].valueDecimal'),
         }
 
     assert org_row(org) == {"revenue": 1500.25, "utilization": 42}
@@ -283,7 +283,7 @@ def test_flat_row_maps_back_to_nested_resource_without_empty_parts():
     def condition_to_row(d):
         return {
             "patient": grab(d, "subject.reference", apply=ref_id),
-            "code": grab(d, f'code.coding[system="{SNOMED}"].code'),
+            "code": grab(d, f'code.coding[system="{SNOMED}"][0].code'),
             "description": grab(d, "code.coding[0].display"),
             "start": grab(d, "onsetDateTime"),
         }
