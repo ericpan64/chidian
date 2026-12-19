@@ -167,3 +167,13 @@ def test_index_by_skips_missing_and_rejects_duplicates():
     assert rows.index_by("id") == {"a": {"id": "a", "v": 1}, "b": {"id": "b", "v": 3}}
     with pytest.raises(ValueError):
         Table([{"id": "a"}, {"id": "a"}]).index_by("id")
+
+
+def test_flatten_keeps_empty_string_keys():
+    assert Table([{"": 1, "b": {"": 2}}]).flatten().to_list() == [{"": 1, "b.": 2}]
+
+
+def test_to_polars_keeps_columns_that_appear_late():
+    pytest.importorskip("polars")
+    rows = [{"a": 1}] * 150 + [{"a": 1, "late": "x"}]
+    assert Table(rows).to_polars().columns == ["a", "late"]

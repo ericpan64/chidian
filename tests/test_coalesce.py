@@ -28,3 +28,8 @@ def test_strict_skips_missing_paths():
 def test_strict_raises_when_no_path_exists():
     with mapping_context(strict=True), pytest.raises(KeyError):
         coalesce(CONDITION, "missing", "also.missing")
+
+
+def test_strict_rejects_invalid_path_syntax():
+    with mapping_context(strict=True), pytest.raises(ValueError):
+        coalesce(CONDITION, "onset[[", "onsetDateTime")

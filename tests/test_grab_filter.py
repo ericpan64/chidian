@@ -158,3 +158,13 @@ def test_existing_paths_unchanged():
     assert grab(CONDITION, "code.coding[-1].system") == ICD10
     assert grab(CONCEPTS, "[1:].name") == ["FEMALE", "UNKNOWN"]
     assert grab(CONCEPTS, "[0].name") == "MALE"
+
+
+def test_filter_over_several_non_lists_returns_none():
+    data = {"a": [{"x": 1}, {"x": 2}]}
+    assert grab(data, 'a[*].x[k="v"]') is None
+
+
+def test_whitespace_outside_quotes_is_ignored():
+    data = {"a": [{"k": "v w", "b": 1}]}
+    assert grab(data, 'a\t[k="v w"]\n.b') == 1

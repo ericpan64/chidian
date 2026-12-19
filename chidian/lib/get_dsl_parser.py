@@ -19,7 +19,7 @@ with open(GET_PEG_PATH, "r") as f:
 
 GET_DSL_GRAMMAR = Grammar(GRAMMAR_TEXT)
 
-_UNQUOTED_SPACE = re.compile(r'("(?:[^"\\]|\\.)*")| ')
+_UNQUOTED_SPACE = re.compile(r'("(?:[^"\\]|\\.)*")|\s')
 
 
 GetDslTreeResults = Union[str, int, slice, tuple, List[Any]]

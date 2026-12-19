@@ -61,8 +61,6 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                         for x in result
                         if isinstance(x, dict) and field in x and x[field] == value
                     )
-                else:
-                    next_items.append(result)
 
         if segment.type == PathSegmentType.FILTER and not next_items:
             # No list item matched: the value is absent, not an empty list

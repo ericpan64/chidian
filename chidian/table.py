@@ -90,7 +90,8 @@ class Table:
     def group_by(self, path: str) -> "dict[Any, Table]":
         """Group rows by the value at path, in first-seen order.
 
-        Rows missing the path group under None. Values must be hashable.
+        Rows missing the path group under None (in strict mode, grab raises
+        instead). Values must be hashable.
         """
         groups: dict[Any, list[dict]] = {}
         for row in self._rows:
@@ -147,17 +148,17 @@ class Table:
             raise ImportError(
                 "Table.to_polars() requires polars. Install it with `pip install polars`."
             ) from e
-        return pl.DataFrame(self.flatten().to_list())
+        return pl.DataFrame(self.flatten().to_list(), infer_schema_length=None)
 
 
-def _flatten(value: Any, prefix: str = "", out: dict | None = None) -> dict:
+def _flatten(value: Any, prefix: str | None = None, out: dict | None = None) -> dict:
     out = {} if out is None else out
     if isinstance(value, dict) and value:
         for k, v in value.items():
-            _flatten(v, f"{prefix}.{k}" if prefix else k, out)
+            _flatten(v, k if prefix is None else f"{prefix}.{k}", out)
     elif isinstance(value, list) and value:
         for i, v in enumerate(value):
-            _flatten(v, f"{prefix}[{i}]", out)
-    elif prefix:
+            _flatten(v, f"{prefix or ''}[{i}]", out)
+    elif prefix is not None:
         out[prefix] = value
     return out

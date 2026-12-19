@@ -56,7 +56,7 @@ def normalize_user(d):
         },
 
         # No id means no record: the mapper returns None
-        "id": grab(d, "user.id") or DROP.THIS_OBJECT,
+        "id": grab(d, "user.id", default=DROP.THIS_OBJECT),
     }
 ```
 
@@ -226,19 +226,19 @@ from chidian import Table, mapper, coalesce, DROP
 def summary(d):
     return {
         "id": d["id"],
-        "name": coalesce(d, "name[0].text", "name[0].family") or DROP.THIS_OBJECT,
+        "name": coalesce(d, "name[0].text", "name[0].family", default=DROP.THIS_OBJECT),
     }
 
 patients = Table.from_jsonl("patients.jsonl")
-patients.map(summary)          # Reshape; rows whose mapper returns None are dropped
-patients.grab("birthDate")     # One value per row
-patients.flat_map(to_omop_rows)  # Mapper returns a list: one resource, many rows
-patients.index_by("id")        # {id: row}, for lookups across tables
-patients.filter(lambda r: r.get("gender") == "female")
-patients.group_by("gender")    # {value: Table}
-patients.unique("gender")
-patients.flatten()             # {"name[0].family": "Lovelace", ...}
-patients.to_polars()           # Flattened rows as a DataFrame (requires polars)
+summaries = patients.map(summary)         # Rows whose mapper returns None are dropped
+birth_dates = patients.grab("birthDate")  # One value per row
+omop_rows = patients.flat_map(to_omop_rows)  # Return a list: one resource, many rows
+by_id = patients.index_by("id")           # {id: row}, for lookups across tables
+women = patients.filter(lambda r: r.get("gender") == "female")
+by_gender = patients.group_by("gender")   # {value: Table}
+genders = patients.unique("gender")
+flat = patients.flatten()                 # {"name[0].family": "Lovelace", ...}
+df = patients.to_polars()                 # Flattened rows as a DataFrame (requires polars)
 ```
 
 Joins, CSV, and Parquet are left to Polars: call `to_polars()` and continue there.

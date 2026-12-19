@@ -186,7 +186,7 @@ def test_one_resource_fans_out_to_rows_in_several_tables():
             "_table": "measurement",
             "parent": parent_id,
             "name": grab(component, "code.text"),
-            "value": grab(component, "valueQuantity.value") or DROP.THIS_OBJECT,
+            "value": grab(component, "valueQuantity.value", default=DROP.THIS_OBJECT),
         }
 
     def to_rows(obs):

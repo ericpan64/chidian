@@ -399,3 +399,12 @@ class TestRootDrop:
 
         with pytest.raises(ValueError):
             too_far({})
+
+
+def test_default_drop_keeps_falsey_values():
+    @mapper
+    def row(d):
+        return {"id": grab(d, "id", default=DROP.THIS_OBJECT)}
+
+    assert row({"id": 0}) == {"id": 0}
+    assert row({}) is None

@@ -85,7 +85,13 @@ def coalesce(
 
     Raises:
         KeyError: In strict mode, if no path exists in the source.
+        ValueError: In strict mode, if a path has invalid syntax.
+
+    apply runs only on a found value, never on default.
     """
+    if is_strict():
+        for path in paths:
+            parse_path(path)
     any_exists = False
     for path in paths:
         try:
