@@ -122,3 +122,37 @@ def test_to_polars(table):
     assert isinstance(df, pl.DataFrame)
     assert len(df) == 4
     assert "name[0].family" in df.columns
+
+
+def test_flat_map_fans_out_and_drops():
+    resources = Table(
+        [
+            {"id": "p1", "address": [{"city": "Boston"}, {"city": "Salem"}]},
+            {"id": "p2"},
+            {"id": "p3", "skip": True},
+        ]
+    )
+
+    def to_rows(r):
+        if r.get("skip"):
+            return None
+        person = {"_table": "person", "id": r["id"]}
+        locations = [{"_table": "location", "city": a["city"]} for a in r.get("address", [])]
+        return [person, *locations]
+
+    out = resources.flat_map(to_rows)
+    assert out.to_list() == [
+        {"_table": "person", "id": "p1"},
+        {"_table": "location", "city": "Boston"},
+        {"_table": "location", "city": "Salem"},
+        {"_table": "person", "id": "p2"},
+    ]
+    assert list(out.group_by("_table")) == ["person", "location"]
+    assert Table([{"a": 1}]).flat_map(lambda r: {"b": r["a"]}).to_list() == [{"b": 1}]
+
+
+def test_index_by_skips_missing_and_rejects_duplicates():
+    rows = Table([{"id": "a", "v": 1}, {"v": 2}, {"id": "b", "v": 3}])
+    assert rows.index_by("id") == {"a": {"id": "a", "v": 1}, "b": {"id": "b", "v": 3}}
+    with pytest.raises(ValueError):
+        Table([{"id": "a"}, {"id": "a"}]).index_by("id")

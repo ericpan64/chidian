@@ -222,6 +222,8 @@ def summary(d):
 patients = Table.from_jsonl("patients.jsonl")
 patients.map(summary)          # Reshape; rows whose mapper returns None are dropped
 patients.grab("birthDate")     # One value per row
+patients.flat_map(to_omop_rows)  # Mapper returns a list: one resource, many rows
+patients.index_by("id")        # {id: row}, for lookups across tables
 patients.filter(lambda r: r.get("gender") == "female")
 patients.group_by("gender")    # {value: Table}
 patients.unique("gender")

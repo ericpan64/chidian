@@ -70,6 +70,20 @@ class Table:
         out = (fn(row) for row in self._rows)
         return Table(r for r in out if r is not None)
 
+    def flat_map(self, fn: Callable[[dict], dict | list[dict] | None]) -> "Table":
+        """Apply fn to each row. A dict adds one row, a list adds each, None adds none.
+
+        For one-to-many mappings, such as one FHIR resource into several OMOP rows.
+        """
+        rows: list[dict] = []
+        for row in self._rows:
+            out = fn(row)
+            if isinstance(out, list):
+                rows.extend(r for r in out if r is not None)
+            elif out is not None:
+                rows.append(out)
+        return Table(rows)
+
     def filter(self, pred: Callable[[dict], bool]) -> "Table":
         return Table(row for row in self._rows if pred(row))
 
@@ -82,6 +96,21 @@ class Table:
         for row in self._rows:
             groups.setdefault(_grab(row, path), []).append(row)
         return {key: Table(rows) for key, rows in groups.items()}
+
+    def index_by(self, path: str) -> dict[Any, dict]:
+        """Map the value at path to its row, for id lookups across tables.
+
+        Rows missing the path are skipped. A repeated value raises ValueError.
+        """
+        index: dict[Any, dict] = {}
+        for row in self._rows:
+            key = _grab(row, path)
+            if key is None:
+                continue
+            if key in index:
+                raise ValueError(f"Duplicate value for {path!r}: {key!r}")
+            index[key] = row
+        return index
 
     def unique(self, path: str) -> list:
         """Distinct values at path in first-seen order, missing counted as None.
