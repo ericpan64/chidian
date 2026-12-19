@@ -80,6 +80,17 @@ grab(d, "items[-1]")           # Negative index
 grab(d, "users[*].name")       # Map over list
 ```
 
+## `coalesce(data, *paths)`
+
+Return the first non-None value across several paths. Useful when sources disagree on where a field lives:
+
+```python
+coalesce(d, "recordedDate", "onsetDateTime")
+coalesce(d, "name[0].text", "name[0].family", default="unknown")
+```
+
+In strict mode, missing paths are skipped. `coalesce` raises `KeyError` only if none of the paths exist.
+
 ## `DROP` — Conditional Removal
 
 Control what gets excluded from output. `DROP` propagates upward through the structure:
