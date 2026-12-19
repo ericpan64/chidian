@@ -81,13 +81,13 @@ grab(d, "users[*].name")       # Map over list
 grab(d, 'coding[system="http://snomed.info/sct"].code')  # Filter list items by field
 ```
 
-Paths that map over a list (`[*]`, or a key applied to a list) always return a list, even when the list has one item:
+Paths that map over a list (`[*]`, or a key applied to a list) return a list, even when the list has one item. A later filter that matches nothing still returns `None`. If that path already fanned out, one filter match is a one-item list:
 
 ```python
 grab({"users": [{"name": "a"}]}, "users[*].name")  # ["a"]
 ```
 
-A filter `[field=value]` keeps list items whose `field` equals `value`, a double-quoted string or an integer. One match returns the value, several return a list, and none returns `None`. Filters nest:
+A filter `[field=value]` keeps list items whose `field` equals `value`, a double-quoted string or an integer. Used without a preceding fan-out, one match returns the value, several return a list, and none returns `None`. Filters nest:
 
 ```python
 grab(org, 'extension[url="http://.../organization-stats"].extension[url="revenue"].valueDecimal')
@@ -263,7 +263,7 @@ Extract values using dot notation and bracket indexing. `default` is used when t
 grab(d, "user.name")           # Nested access
 grab(d, "items[0]")            # List index
 grab(d, "items[-1]")           # Negative index
-grab(d, "users[*].name")       # Map over list; always a list
+grab(d, "users[*].name")       # Map over list; returns a list
 ```
 
 ## Design Philosophy
