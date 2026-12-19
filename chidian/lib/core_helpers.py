@@ -143,9 +143,5 @@ def apply_functions(value: Any, functions: Callable | list[Callable]) -> Any:
 
     current = value
     for func in functions:
-        try:
-            current = func(current)
-        except Exception:
-            return None
-
+        current = func(current)
     return current

@@ -150,3 +150,8 @@ class TestGrabIntegration:
             fhir_bundle, "entry[0].resource.component[0].valueQuantity.value"
         )
         assert systolic == 120
+
+
+def test_grab_apply_errors_propagate(simple_data):
+    with pytest.raises(ZeroDivisionError):
+        grab(simple_data, "data.patient.id", apply=lambda x: 1 / 0)
