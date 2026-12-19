@@ -3,12 +3,30 @@ The @mapper decorator for transforming functions into data mappers.
 """
 
 from functools import wraps
-from typing import Any, Callable
+from typing import Any, Callable, ParamSpec, overload
 
 from .process import process_output
 
+P = ParamSpec("P")
 
-def mapper(_func: Callable | None = None, *, remove_empty: bool = True) -> Callable:
+
+@overload
+def mapper(
+    _func: Callable[P, Any], *, remove_empty: bool = True
+) -> Callable[P, Any]: ...
+
+
+@overload
+def mapper(
+    _func: None = None, *, remove_empty: bool = True
+) -> Callable[[Callable[P, Any]], Callable[P, Any]]: ...
+
+
+# The return type is Any, not the wrapped function's: empty-value removal and
+# DROP change the shape, and a dropped root returns None.
+def mapper(
+    _func: Callable[P, Any] | None = None, *, remove_empty: bool = True
+) -> Callable[P, Any] | Callable[[Callable[P, Any]], Callable[P, Any]]:
     """
     Decorator that transforms a mapping function into a callable mapper.
 
@@ -32,9 +50,9 @@ def mapper(_func: Callable | None = None, *, remove_empty: bool = True) -> Calla
         Decorated function that processes its output through the mapper pipeline.
     """
 
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: Callable[P, Any]) -> Callable[P, Any]:
         @wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> Any:
             # Call the original function to get the raw mapping result
             result = func(*args, **kwargs)
 

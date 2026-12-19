@@ -165,3 +165,33 @@ class TestGrabIntegration:
 def test_grab_apply_errors_propagate(simple_data):
     with pytest.raises(ZeroDivisionError):
         grab(simple_data, "data.patient.id", apply=lambda x: 1 / 0)
+
+
+class TestGrabShape:
+    """Fan-out paths always return lists, regardless of list length."""
+
+    @pytest.mark.parametrize(
+        "data,expected",
+        [
+            ({"u": [{"n": "a"}]}, ["a"]),
+            ({"u": [{"n": "a"}, {"n": "b"}]}, ["a", "b"]),
+            ({"u": []}, []),
+            ({"u": [{"x": 1}]}, [None]),
+        ],
+    )
+    def test_wildcard_returns_list(self, data, expected):
+        assert grab(data, "u[*].n") == expected
+
+    def test_key_over_single_item_list_returns_list(self):
+        assert grab({"u": [{"n": "a"}]}, "u.n") == ["a"]
+
+    def test_wildcard_on_single_item_list(self):
+        assert grab({"u": [5]}, "u[*]") == [5]
+
+    def test_non_fanout_paths_return_scalars(self):
+        data = {"u": [{"n": "a"}]}
+        assert grab(data, "u[0].n") == "a"
+        assert grab(data, "u[0:1]") == [{"n": "a"}]
+
+    def test_wildcard_on_non_list(self):
+        assert grab({"u": 5}, "u[*]") is None

@@ -3,6 +3,7 @@ DSL parser using PEG grammar for chidian path expressions.
 """
 
 import re
+from functools import lru_cache
 from pathlib import Path as PathLib
 from typing import Any, List, Sequence, Union
 
@@ -18,8 +19,6 @@ with open(GET_PEG_PATH, "r") as f:
     GRAMMAR_TEXT = f.read()
 
 GET_DSL_GRAMMAR = Grammar(GRAMMAR_TEXT)
-
-_UNQUOTED_SPACE = re.compile(r'("(?:[^"\\]|\\.)*")|\s')
 
 
 GetDslTreeResults = Union[str, int, slice, tuple, List[Any]]
@@ -45,23 +44,9 @@ class GetDSLVisitor(NodeVisitor):
         self, node: Node, visited_children: Sequence[Any]
     ) -> List[PathSegment]:
         """Entrypoint: handles full expression like 'a[0].b[*].c'"""
-        segments = []
-
-        # Collect all segments from the expression
-        for child in visited_children:
-            if child is None:
-                continue
-            elif isinstance(child, list):
-                # Flatten lists of segments
-                for item in child:
-                    if isinstance(item, PathSegment):
-                        segments.append(item)
-                    elif isinstance(item, list):
-                        segments.extend(s for s in item if isinstance(s, PathSegment))
-            elif isinstance(child, PathSegment):
-                segments.append(child)
-
-        return segments
+        return [
+            s for s in flatten_sequence(visited_children) if isinstance(s, PathSegment)
+        ]
 
     def visit_key(
         self, node: Node, visited_children: Sequence[Any]
@@ -108,19 +93,12 @@ class GetDSLVisitor(NodeVisitor):
 
     def visit_tuple(self, node: Node, visited_children: Sequence[Any]) -> PathSegment:
         """Handle tuple expressions like '(a,b,c)'"""
-        # Extract nested expressions from the tuple
-        paths = []
-
-        # Find all string expressions in the visited children
-        for child in visited_children:
-            if isinstance(child, str):
-                paths.append(parse_path_peg(child))
-            elif isinstance(child, list):
-                # Handle comma-separated expressions
-                for item in child:
-                    if isinstance(item, str):
-                        paths.append(parse_path_peg(item))
-
+        # nested_expr children are returned as raw text; parse each one on its own
+        paths = [
+            parse_path_peg(child)
+            for child in flatten_sequence(visited_children)
+            if isinstance(child, str)
+        ]
         return PathSegment.tuple(paths)
 
     def visit_array_access(
@@ -150,14 +128,23 @@ class GetDSLVisitor(NodeVisitor):
         else:
             raise ValueError(f"Unexpected multi_index content: {content}")
 
+    def visit_quoted_key(
+        self, node: Node, visited_children: Sequence[Any]
+    ) -> PathSegment:
+        """Handle quoted keys like '["@id"]' or "['a.b']" """
+        # visited_children = [lbrack, string, rbrack]
+        return PathSegment.key(visited_children[1])
+
     def visit_filter(self, node: Node, visited_children: Sequence[Any]) -> PathSegment:
-        """Handle filter expressions like '[system="http://loinc.org"]'"""
+        """Handle filters like '[system="http://loinc.org"]'"""
         # visited_children = [lbrack, name, equals, filter_value, rbrack]
         return PathSegment.filter(visited_children[1].value, visited_children[3])
 
-    def visit_string(self, node: Node, visited_children: Sequence[Any]) -> str:
-        """Handle double-quoted strings, unescaping backslash escapes"""
-        return re.sub(r"\\(.)", r"\1", node.text[1:-1])
+    def visit_dq_string(self, node: Node, visited_children: Sequence[Any]) -> str:
+        return _unescape(node.text[1:-1])
+
+    def visit_sq_string(self, node: Node, visited_children: Sequence[Any]) -> str:
+        return _unescape(node.text[1:-1])
 
     def visit_slice(self, node: Node, visited_children: Sequence[Any]) -> slice:
         """Handle slice notation like '[1:10]' or '[:]'"""
@@ -197,21 +184,30 @@ class GetDSLVisitor(NodeVisitor):
             return None
 
 
+_QUOTED_OR_SPACE = re.compile(r'("(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\')|\s')
+
+
+def _unescape(text: str) -> str:
+    return re.sub(r"\\(.)", r"\1", text)
+
+
+def _strip_whitespace(path_str: str) -> str:
+    """Remove whitespace outside quoted strings."""
+    return _QUOTED_OR_SPACE.sub(lambda m: m.group(1) or "", path_str)
+
+
+@lru_cache(maxsize=1024)
 def parse_path_peg(path_str: str) -> Path:
     """Parse a path string into a Path object using PEG grammar."""
     if not path_str:
         raise ValueError("Empty path")
 
-    # Remove spaces, except inside quoted filter values
-    clean_path = _UNQUOTED_SPACE.sub(lambda m: m.group(1) or "", path_str)
+    clean_path = _strip_whitespace(path_str)
 
     try:
         parsed_tree = GET_DSL_GRAMMAR.parse(clean_path)
         segments = GetDSLVisitor().visit(parsed_tree)
-
-        if isinstance(segments, list):
-            return Path(segments)
-        else:
-            return Path([segments])
     except Exception as e:
         raise ValueError(f"Parse error: {e}") from e
+
+    return Path(tuple(segments))

@@ -78,27 +78,32 @@ grab(d, "user.name")           # Nested access
 grab(d, "items[0]")            # List index
 grab(d, "items[-1]")           # Negative index
 grab(d, "users[*].name")       # Map over list
-grab(d, 'coding[system="http://snomed.info/sct"].code')  # Filter list items by field
+grab(d, '["@id"]')             # Quoted key, for keys that aren't plain names
+grab(d, 'coding[system="http://snomed.info/sct"]')  # Filter list items by field
 ```
 
-Paths that map over a list (`[*]`, or a key applied to a list) return a list, even when the list has one item. A later filter that matches nothing still returns `None`. If that path already fanned out, one filter match is a one-item list:
+Paths that map over a list (`[*]`, or a key applied to a list) always return a list, even when the list has one item:
 
 ```python
 grab({"users": [{"name": "a"}]}, "users[*].name")  # ["a"]
 ```
 
-A filter `[field=value]` keeps list items whose `field` equals `value`, a double-quoted string or an integer. Used without a preceding fan-out, one match returns the value, several return a list, and none returns `None`. Filters nest:
+A filter `[field=value]` turns a list into the list of items whose `field` equals `value`, a quoted string or an integer. Applied to a list, it returns a list, which is empty when nothing matches. Applied to a missing key or a non-list, it returns `default` (strict mode raises `TypeError` for a non-list). After a fan-out such as `[*]`, it runs on each item, like `[*][0]`. Add an index to pick one match:
 
 ```python
-grab(org, 'extension[url="http://.../organization-stats"].extension[url="revenue"].valueDecimal')
+grab(d, 'code.coding[system="http://snomed.info/sct"].code')     # ["44054006"]
+grab(d, 'code.coding[system="http://snomed.info/sct"][0].code')  # "44054006"
+grab(org, 'extension[url="http://.../stats"][0].extension[url="revenue"][0].valueDecimal')
 
 # Preferred coding system, falling back to the first coding
-coalesce(d, 'code.coding[system="http://snomed.info/sct"].code', "code.coding[0].code")
+coalesce(d, 'code.coding[system="http://snomed.info/sct"][0].code', "code.coding[0].code")
 ```
+
+`default` is returned only when the path does not exist. A key that exists with value `None` returns `None`. `apply` runs only on a found, non-`None` value, never on `default`.
 
 ## `coalesce(data, *paths)`
 
-Return the first non-None value across several paths. Useful when sources disagree on where a field lives:
+Return the first value across several paths that is not `None` or an empty list. Useful when sources disagree on where a field lives:
 
 ```python
 coalesce(d, "recordedDate", "onsetDateTime")
@@ -257,7 +262,7 @@ Decorator that transforms a mapping function into a callable mapper.
 
 ### `grab(data, path, default=None, apply=None)`
 
-Extract values using dot notation and bracket indexing. `default` is used when the result is `None`. `apply` runs only when the result is not `None`.
+Extract values using dot notation, bracket indexing, quoted keys, and filters. `default` is returned when the path does not exist. `apply` runs only on a found, non-`None` value.
 
 ```python
 grab(d, "user.name")           # Nested access

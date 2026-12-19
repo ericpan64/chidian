@@ -5,7 +5,7 @@ Core grab function for chidian data traversal.
 from typing import Any, Callable
 
 from .context import is_strict
-from .lib.core_helpers import apply_functions, traverse_path
+from .lib.core_helpers import MISSING, apply_functions, traverse_path
 from .lib.parser import parse_path
 
 
@@ -21,11 +21,15 @@ def grab(
     Args:
         source: Source data to traverse
         path: Path string (e.g., "data.items[0].name")
-        default: Default value if path not found
-        apply: Function(s) to apply to the result
+        default: Value returned if the path does not exist. A key that exists
+                 with value None returns None.
+        apply: Function(s) to apply to a found, non-None value. Not applied
+               to default.
 
     Returns:
-        Value at path or default if not found
+        Value at path, or default if the path does not exist. Paths that fan
+        out over a list ("users[*].name") always return a list, and so does a
+        filter applied to a list.
 
     Raises:
         KeyError: In strict mode, if a dict key is not found
@@ -57,16 +61,12 @@ def grab(
     except Exception:
         if strict:
             raise
-        result = None
+        result = MISSING
 
-    # Handle default value
-    if result is None and default is not None:
-        result = default
-
-    # Apply functions if provided
+    if result is MISSING:
+        return default
     if apply is not None and result is not None:
         result = apply_functions(result, apply)
-
     return result
 
 
@@ -77,7 +77,8 @@ def coalesce(
     apply: Callable | list[Callable] | None = None,
 ) -> Any:
     """
-    Return the first non-None value found at any of the given paths.
+    Return the first value found at any of the given paths that is not None
+    or an empty list (a filter that matched nothing).
 
     Examples:
         coalesce(d, "recordedDate", "onsetDateTime")
@@ -99,7 +100,7 @@ def coalesce(
         except (KeyError, IndexError, TypeError):
             continue
         any_exists = True
-        if value is not None:
+        if value is not None and value != []:
             return apply_functions(value, apply) if apply is not None else value
 
     if is_strict() and not any_exists:
