@@ -4,6 +4,7 @@ from .decorator import mapper
 from .drop import DROP
 from .keep import KEEP
 from .process import process_output
+from .table import Table
 
 __all__ = [
     "grab",
@@ -13,4 +14,5 @@ __all__ = [
     "DROP",
     "KEEP",
     "process_output",
+    "Table",
 ]

@@ -205,6 +205,32 @@ def check_none(d):
     }
 ```
 
+## `Table` — Many Records
+
+A `Table` is a list of dicts. Rows can be nested, sparse, and ragged, like FHIR resources. The same verbs apply, and every transform returns a new `Table`:
+
+```python
+from chidian import Table, mapper, coalesce, DROP
+
+@mapper
+def summary(d):
+    return {
+        "id": d["id"],
+        "name": coalesce(d, "name[0].text", "name[0].family") or DROP.THIS_OBJECT,
+    }
+
+patients = Table.from_jsonl("patients.jsonl")
+patients.map(summary)          # Reshape; rows whose mapper returns None are dropped
+patients.grab("birthDate")     # One value per row
+patients.filter(lambda r: r.get("gender") == "female")
+patients.group_by("gender")    # {value: Table}
+patients.unique("gender")
+patients.flatten()             # {"name[0].family": "Lovelace", ...}
+patients.to_polars()           # Flattened rows as a DataFrame (requires polars)
+```
+
+Joins, CSV, and Parquet are left to Polars: call `to_polars()` and continue there.
+
 ## API Reference
 
 ### `@mapper` / `@mapper(remove_empty=True)`
