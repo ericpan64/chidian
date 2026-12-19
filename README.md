@@ -88,7 +88,7 @@ Paths that map over a list (`[*]`, or a key applied to a list) always return a l
 grab({"users": [{"name": "a"}]}, "users[*].name")  # ["a"]
 ```
 
-A filter `[field=value]` turns a list into the list of items whose `field` equals `value`, a quoted string or an integer. It always returns a list, which is empty when nothing matches. Add an index to pick one match:
+A filter `[field=value]` turns a list into the list of items whose `field` equals `value`, a quoted string or an integer. Applied to a list, it returns a list, which is empty when nothing matches. Applied to a missing key or a non-list, it returns `default` (strict mode raises `TypeError` for a non-list). After a fan-out such as `[*]`, it runs on each item, like `[*][0]`. Add an index to pick one match:
 
 ```python
 grab(d, 'code.coding[system="http://snomed.info/sct"].code')     # ["44054006"]

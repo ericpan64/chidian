@@ -28,7 +28,8 @@ def grab(
 
     Returns:
         Value at path, or default if the path does not exist. Paths that fan
-        out over a list ("users[*].name") and filters always return a list.
+        out over a list ("users[*].name") always return a list, and so does a
+        filter applied to a list.
 
     Raises:
         KeyError: In strict mode, if a dict key is not found
