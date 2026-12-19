@@ -38,3 +38,14 @@ def test_strict_rejects_invalid_path_syntax():
 def test_strict_does_not_skip_traverse_through_none():
     with mapping_context(strict=True), pytest.raises(ValueError):
         coalesce({"a": None, "b": 1}, "a.x", "b")
+
+
+def test_empty_filter_result_falls_through():
+    coding = {
+        "coding": [{"system": "http://loinc.org", "code": "1234-5"}],
+    }
+    assert coalesce(
+        coding,
+        'coding[system="http://snomed.info/sct"].code',
+        'coding[system="http://loinc.org"].code',
+    ) == ["1234-5"]

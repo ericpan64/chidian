@@ -103,7 +103,7 @@ coalesce(d, 'code.coding[system="http://snomed.info/sct"][0].code', "code.coding
 
 ## `coalesce(data, *paths)`
 
-Return the first non-None value across several paths. Useful when sources disagree on where a field lives:
+Return the first value across several paths that is not `None` or an empty list. Useful when sources disagree on where a field lives:
 
 ```python
 coalesce(d, "recordedDate", "onsetDateTime")

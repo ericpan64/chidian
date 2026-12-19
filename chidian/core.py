@@ -76,7 +76,8 @@ def coalesce(
     apply: Callable | list[Callable] | None = None,
 ) -> Any:
     """
-    Return the first non-None value found at any of the given paths.
+    Return the first value found at any of the given paths that is not None
+    or an empty list (a filter that matched nothing).
 
     Examples:
         coalesce(d, "recordedDate", "onsetDateTime")
@@ -98,7 +99,7 @@ def coalesce(
         except (KeyError, IndexError, TypeError):
             continue
         any_exists = True
-        if value is not None:
+        if value is not None and value != []:
             return apply_functions(value, apply) if apply is not None else value
 
     if is_strict() and not any_exists:
