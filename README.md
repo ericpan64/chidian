@@ -55,8 +55,8 @@ def normalize_user(d):
             "zip": grab(d, "location.postal"),
         },
 
-        # Conditionally drop
-        "risky_field": DROP.THIS_OBJECT if not grab(d, "verified") else grab(d, "data"),
+        # No id means no record: the mapper returns None
+        "id": grab(d, "user.id") or DROP.THIS_OBJECT,
     }
 ```
 
@@ -86,10 +86,12 @@ Control what gets excluded from output. `DROP` propagates upward through the str
 
 | Sentinel | Effect |
 |----------|--------|
-| `DROP.THIS_OBJECT` | Remove this value (or list item, or dict) |
+| `DROP.THIS_OBJECT` | Remove the dict containing it (in a list, just that item) |
 | `DROP.PARENT` | Remove the parent container |
 | `DROP.GRANDPARENT` | Remove two levels up |
-| `DROP.GREATGRANDPARENT` | Remove three levels up (raises if out of bounds) |
+| `DROP.GREATGRANDPARENT` | Remove three levels up |
+
+If a DROP removes the top-level value, the mapper returns `None`. A DROP that reaches past the top level raises `ValueError`.
 
 ```python
 @mapper

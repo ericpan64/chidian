@@ -151,7 +151,7 @@ class TestDrop:
             }
 
         result = with_grandparent_drop({})
-        assert result == {}
+        assert result is None
 
     def test_drop_conditional(self):
         """Test conditional DROP based on data."""
@@ -374,3 +374,28 @@ class TestReadmeExamples:
             "name": "John",
             "address": {"city": "Boston", "zip": "02101"},
         }
+
+
+class TestRootDrop:
+    def test_field_drop_removes_whole_record(self):
+        @mapper
+        def needs_name(d):
+            return {"id": d["id"], "name": d.get("name") or DROP.THIS_OBJECT}
+
+        assert needs_name({"id": 1, "name": "Ada"}) == {"id": 1, "name": "Ada"}
+        assert needs_name({"id": 2}) is None
+
+    def test_returning_drop_yields_none(self):
+        @mapper
+        def nothing(d):
+            return DROP.THIS_OBJECT
+
+        assert nothing({}) is None
+
+    def test_drop_past_root_raises(self):
+        @mapper
+        def too_far(d):
+            return {"x": DROP.PARENT}
+
+        with pytest.raises(ValueError):
+            too_far({})
