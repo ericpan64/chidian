@@ -142,7 +142,7 @@ class Table:
 
     def to_polars(self):
         try:
-            import polars as pl
+            import polars as pl  # type: ignore[import-not-found]
         except ImportError as e:
             raise ImportError(
                 "Table.to_polars() requires polars. Install it with `pip install polars`."

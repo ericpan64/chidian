@@ -2,7 +2,7 @@
 Helper functions for core grab operations.
 """
 
-from typing import Any, Callable
+from typing import Any, Callable, Optional, cast
 
 from .parser import Path, PathSegmentType
 
@@ -35,8 +35,7 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                 next_items.append(result)
 
             elif segment.type == PathSegmentType.SLICE:
-                assert isinstance(segment.value, tuple)
-                start, end = segment.value
+                start, end = cast(tuple[Optional[int], Optional[int]], segment.value)
                 result = _traverse_slice(item, start, end, strict)
                 next_items.append(result)
 

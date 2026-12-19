@@ -55,7 +55,10 @@ def test_grab_one_value_per_row(table):
 def test_map_with_mapper_drop_filters_and_reshapes(table):
     @mapper
     def summary(d):
-        return {"id": grab(d, "id"), "family": grab(d, "name[0].family") or DROP.THIS_OBJECT}
+        return {
+            "id": grab(d, "id"),
+            "family": grab(d, "name[0].family") or DROP.THIS_OBJECT,
+        }
 
     out = table.map(summary)
     assert out.to_list() == [
@@ -92,7 +95,13 @@ def test_unique_handles_unhashable_values(table):
 def test_flatten_shape():
     t = Table([{"name": [{"family": "X", "given": ["A", "B"]}], "e": {}, "l": []}])
     assert t.flatten().to_list() == [
-        {"name[0].family": "X", "name[0].given[0]": "A", "name[0].given[1]": "B", "e": {}, "l": []}
+        {
+            "name[0].family": "X",
+            "name[0].given[0]": "A",
+            "name[0].given[1]": "B",
+            "e": {},
+            "l": [],
+        }
     ]
 
 
@@ -137,7 +146,9 @@ def test_flat_map_fans_out_and_drops():
         if r.get("skip"):
             return None
         person = {"_table": "person", "id": r["id"]}
-        locations = [{"_table": "location", "city": a["city"]} for a in r.get("address", [])]
+        locations = [
+            {"_table": "location", "city": a["city"]} for a in r.get("address", [])
+        ]
         return [person, *locations]
 
     out = resources.flat_map(to_rows)
