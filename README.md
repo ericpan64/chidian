@@ -78,6 +78,16 @@ grab(d, "user.name")           # Nested access
 grab(d, "items[0]")            # List index
 grab(d, "items[-1]")           # Negative index
 grab(d, "users[*].name")       # Map over list
+grab(d, 'coding[system="http://snomed.info/sct"].code')  # Filter list items by field
+```
+
+A filter `[field=value]` keeps list items whose `field` equals `value`, a double-quoted string or an integer. One match returns the value, several return a list, and none returns `None`. Filters nest:
+
+```python
+grab(org, 'extension[url="http://.../organization-stats"].extension[url="revenue"].valueDecimal')
+
+# Preferred coding system, falling back to the first coding
+coalesce(d, 'code.coding[system="http://snomed.info/sct"].code', "code.coding[0].code")
 ```
 
 ## `coalesce(data, *paths)`

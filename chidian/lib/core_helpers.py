@@ -52,6 +52,23 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                 result = _traverse_tuple(item, segment.value, strict)
                 next_items.append(result)
 
+            elif segment.type == PathSegmentType.FILTER:
+                assert isinstance(segment.value, tuple)
+                field, value = segment.value
+                result = _traverse_wildcard(item, strict)
+                if isinstance(result, list):
+                    next_items.extend(
+                        x
+                        for x in result
+                        if isinstance(x, dict) and field in x and x[field] == value
+                    )
+                else:
+                    next_items.append(result)
+
+        if segment.type == PathSegmentType.FILTER and not next_items:
+            # No list item matched: the value is absent, not an empty list
+            return None
+
         current = next_items
 
     if len(current) == 1:

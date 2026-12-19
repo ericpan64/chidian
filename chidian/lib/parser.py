@@ -16,6 +16,7 @@ class PathSegmentType(Enum):
     SLICE = auto()
     WILDCARD = auto()
     TUPLE = auto()
+    FILTER = auto()
 
 
 @dataclass
@@ -23,7 +24,13 @@ class PathSegment:
     """Represents a single segment in a path."""
 
     type: PathSegmentType
-    value: Union[str, int, tuple[Optional[int], Optional[int]], List["Path"]]
+    value: Union[
+        str,
+        int,
+        tuple[Optional[int], Optional[int]],
+        tuple[str, Union[str, int]],
+        List["Path"],
+    ]
 
     @classmethod
     def key(cls, name: str) -> "PathSegment":
@@ -44,6 +51,10 @@ class PathSegment:
     @classmethod
     def tuple(cls, paths: List["Path"]) -> "PathSegment":
         return cls(PathSegmentType.TUPLE, paths)
+
+    @classmethod
+    def filter(cls, field: str, value: Union[str, int]) -> "PathSegment":
+        return cls(PathSegmentType.FILTER, (field, value))
 
 
 @dataclass
