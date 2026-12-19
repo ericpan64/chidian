@@ -237,7 +237,7 @@ by_id = patients.index_by("id")           # {id: row}, for lookups across tables
 women = patients.filter(lambda r: r.get("gender") == "female")
 by_gender = patients.group_by("gender")   # {value: Table}
 genders = patients.unique("gender")
-flat = patients.flatten()                 # {"name[0].family": "Lovelace", ...}
+flat = patients.flatten()                 # Rows like {"name[0].family": "Lovelace", ...}
 df = patients.to_polars()                 # Flattened rows as a DataFrame (requires polars)
 ```
 
