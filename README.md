@@ -55,8 +55,8 @@ def normalize_user(d):
             "zip": grab(d, "location.postal"),
         },
 
-        # Conditionally drop
-        "risky_field": DROP.THIS_OBJECT if not grab(d, "verified") else grab(d, "data"),
+        # No id means no record: the mapper returns None
+        "id": grab(d, "user.id", default=DROP.THIS_OBJECT),
     }
 ```
 
@@ -78,7 +78,34 @@ grab(d, "user.name")           # Nested access
 grab(d, "items[0]")            # List index
 grab(d, "items[-1]")           # Negative index
 grab(d, "users[*].name")       # Map over list
+grab(d, 'coding[system="http://snomed.info/sct"].code')  # Filter list items by field
 ```
+
+Paths that map over a list (`[*]`, or a key applied to a list) return a list, even when the list has one item. A later filter that matches nothing still returns `None`. If that path already fanned out, one filter match is a one-item list:
+
+```python
+grab({"users": [{"name": "a"}]}, "users[*].name")  # ["a"]
+```
+
+A filter `[field=value]` keeps list items whose `field` equals `value`, a double-quoted string or an integer. Used without a preceding fan-out, one match returns the value, several return a list, and none returns `None`. Filters nest:
+
+```python
+grab(org, 'extension[url="http://.../organization-stats"].extension[url="revenue"].valueDecimal')
+
+# Preferred coding system, falling back to the first coding
+coalesce(d, 'code.coding[system="http://snomed.info/sct"].code', "code.coding[0].code")
+```
+
+## `coalesce(data, *paths)`
+
+Return the first non-None value across several paths. Useful when sources disagree on where a field lives:
+
+```python
+coalesce(d, "recordedDate", "onsetDateTime")
+coalesce(d, "name[0].text", "name[0].family", default="unknown")
+```
+
+In strict mode, missing paths are skipped. `coalesce` raises `KeyError` only if none of the paths exist. Invalid path syntax and traversal through `None` still raise.
 
 ## `DROP` — Conditional Removal
 
@@ -86,10 +113,12 @@ Control what gets excluded from output. `DROP` propagates upward through the str
 
 | Sentinel | Effect |
 |----------|--------|
-| `DROP.THIS_OBJECT` | Remove this value (or list item, or dict) |
+| `DROP.THIS_OBJECT` | Remove the dict containing it (in a list, just that item) |
 | `DROP.PARENT` | Remove the parent container |
 | `DROP.GRANDPARENT` | Remove two levels up |
-| `DROP.GREATGRANDPARENT` | Remove three levels up (raises if out of bounds) |
+| `DROP.GREATGRANDPARENT` | Remove three levels up |
+
+If a DROP removes the top-level value, the mapper returns `None`. A DROP that reaches past the top level raises `ValueError`.
 
 ```python
 @mapper
@@ -192,80 +221,33 @@ def check_none(d):
     }
 ```
 
-## Validation
+## `Table` — Many Records
 
-chidian includes a dict-like validation DSL that mirrors your data structure:
-
-```python
-from chidian.validation import Required, Optional, validate, to_pydantic, Gte, InSet
-
-schema = {
-    "name": Required(str),
-    "email": Optional(str),
-    "age": int & Gte(0),
-    "role": InSet({"admin", "user"}),
-    "tags": [str],
-    "profile": {
-        "bio": Optional(str),
-        "avatar_url": str,
-    },
-}
-
-# Validate data
-data = {"name": "Alice", "age": 30, "role": "admin", "tags": ["python"]}
-result = validate(data, schema)
-
-if result.is_ok():
-    print("Valid!", result.value)
-else:
-    for path, msg in result.error:
-        print(f"  {'.'.join(map(str, path))}: {msg}")
-```
-
-### Composing Validators
-
-Use `&` (and) and `|` (or) to combine validators:
+A `Table` is a list of dicts. Rows can be nested, sparse, and ragged, like FHIR resources. The same verbs apply, and every transform returns a new `Table`:
 
 ```python
-from chidian.validation import IsType, Gt, Matches
+from chidian import Table, mapper, coalesce, DROP
 
-# Both must pass
-positive_int = IsType(int) & Gt(0)
+@mapper
+def summary(d):
+    return {
+        "id": d["id"],
+        "name": coalesce(d, "name[0].text", "name[0].family", default=DROP.THIS_OBJECT),
+    }
 
-# Either can pass
-str_or_int = str | int
-
-# With regex
-email = str & Matches(r"^[\w.-]+@[\w.-]+\.\w+$")
+patients = Table.from_jsonl("patients.jsonl")
+summaries = patients.map(summary)         # Rows whose mapper returns None are dropped
+birth_dates = patients.grab("birthDate")  # One value per row
+omop_rows = patients.flat_map(to_omop_rows)  # Return a list: one resource, many rows
+by_id = patients.index_by("id")           # {id: row}, for lookups across tables
+women = patients.filter(lambda r: r.get("gender") == "female")
+by_gender = patients.group_by("gender")   # {value: Table}
+genders = patients.unique("gender")
+flat = patients.flatten()                 # Rows like {"name[0].family": "Lovelace", ...}
+df = patients.to_polars()                 # Flattened rows as a DataFrame (requires polars)
 ```
 
-### Pydantic Integration
-
-Compile schemas to Pydantic models for runtime validation:
-
-```python
-User = to_pydantic("User", {
-    "name": Required(str),
-    "email": Optional(str),
-    "age": int,
-})
-
-user = User(name="Alice", age=30)  # Full Pydantic validation
-```
-
-### Built-in Validators
-
-| Validator | Description |
-|-----------|-------------|
-| `Required(v)` | Field cannot be None |
-| `Optional(v)` | Field can be None |
-| `IsType(t)` | Value must be instance of type |
-| `InRange(lo, hi)` | Length must be in range |
-| `InSet(values)` | Value must be in set |
-| `Matches(pattern)` | String must match regex |
-| `Gt`, `Gte`, `Lt`, `Lte` | Numeric comparisons |
-| `Between(lo, hi)` | Value between bounds |
-| `Predicate(fn, msg)` | Custom validation function |
+Joins, CSV, and Parquet are left to Polars: call `to_polars()` and continue there.
 
 ## API Reference
 
@@ -273,15 +255,15 @@ user = User(name="Alice", age=30)  # Full Pydantic validation
 
 Decorator that transforms a mapping function into a callable mapper.
 
-### `grab(data, path)`
+### `grab(data, path, default=None, apply=None)`
 
-Extract values using dot notation and bracket indexing:
+Extract values using dot notation and bracket indexing. `default` is used when the result is `None`. `apply` runs only when the result is not `None`.
 
 ```python
 grab(d, "user.name")           # Nested access
 grab(d, "items[0]")            # List index
 grab(d, "items[-1]")           # Negative index
-grab(d, "users[*].name")       # Map over list
+grab(d, "users[*].name")       # Map over list; returns a list
 ```
 
 ## Design Philosophy
@@ -298,7 +280,7 @@ Built by data engineers, for data engineers. chidian solves common pain points:
 - **Functions as first-class objects**: Compose transformations cleanly
 - **Keep things dict-like**: Simple, universal structure that's quick to read
 
-chidian applies functional programming principles to data mappings, drawing inspiration from [Pydantic](https://github.com/pydantic/pydantic), [JMESPath](https://github.com/jmespath), [funcy](https://github.com/Suor/funcy), and others.
+chidian applies functional programming principles to data mappings, drawing inspiration from [JMESPath](https://github.com/jmespath), [funcy](https://github.com/Suor/funcy), and others.
 
 ## Contributing
 

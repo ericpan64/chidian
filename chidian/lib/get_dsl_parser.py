@@ -2,6 +2,7 @@
 DSL parser using PEG grammar for chidian path expressions.
 """
 
+import re
 from pathlib import Path as PathLib
 from typing import Any, List, Sequence, Union
 
@@ -17,6 +18,8 @@ with open(GET_PEG_PATH, "r") as f:
     GRAMMAR_TEXT = f.read()
 
 GET_DSL_GRAMMAR = Grammar(GRAMMAR_TEXT)
+
+_UNQUOTED_SPACE = re.compile(r'("(?:[^"\\]|\\.)*")|\s')
 
 
 GetDslTreeResults = Union[str, int, slice, tuple, List[Any]]
@@ -111,14 +114,12 @@ class GetDSLVisitor(NodeVisitor):
         # Find all string expressions in the visited children
         for child in visited_children:
             if isinstance(child, str):
-                path_segments = _parse_simple_path(child)
-                paths.append(Path(path_segments))
+                paths.append(parse_path_peg(child))
             elif isinstance(child, list):
                 # Handle comma-separated expressions
                 for item in child:
                     if isinstance(item, str):
-                        path_segments = _parse_simple_path(item)
-                        paths.append(Path(path_segments))
+                        paths.append(parse_path_peg(item))
 
         return PathSegment.tuple(paths)
 
@@ -148,6 +149,15 @@ class GetDSLVisitor(NodeVisitor):
             return PathSegment.slice(content.start, content.stop)
         else:
             raise ValueError(f"Unexpected multi_index content: {content}")
+
+    def visit_filter(self, node: Node, visited_children: Sequence[Any]) -> PathSegment:
+        """Handle filter expressions like '[system="http://loinc.org"]'"""
+        # visited_children = [lbrack, name, equals, filter_value, rbrack]
+        return PathSegment.filter(visited_children[1].value, visited_children[3])
+
+    def visit_string(self, node: Node, visited_children: Sequence[Any]) -> str:
+        """Handle double-quoted strings, unescaping backslash escapes"""
+        return re.sub(r"\\(.)", r"\1", node.text[1:-1])
 
     def visit_slice(self, node: Node, visited_children: Sequence[Any]) -> slice:
         """Handle slice notation like '[1:10]' or '[:]'"""
@@ -192,8 +202,8 @@ def parse_path_peg(path_str: str) -> Path:
     if not path_str:
         raise ValueError("Empty path")
 
-    # Remove whitespace and parse
-    clean_path = path_str.replace(" ", "")
+    # Remove spaces, except inside quoted filter values
+    clean_path = _UNQUOTED_SPACE.sub(lambda m: m.group(1) or "", path_str)
 
     try:
         parsed_tree = GET_DSL_GRAMMAR.parse(clean_path)
@@ -205,43 +215,3 @@ def parse_path_peg(path_str: str) -> Path:
             return Path([segments])
     except Exception as e:
         raise ValueError(f"Parse error: {e}") from e
-
-
-# For recursive parsing in tuples, avoid infinite recursion
-def _parse_simple_path(path_str: str) -> List[PathSegment]:
-    """Simple path parsing for use within tuples to avoid recursion."""
-    if not path_str:
-        return []
-
-    # For tuple contents, use a simpler approach
-    parts = path_str.split(".")
-    segments = []
-
-    for part in parts:
-        # Check for array notation
-        if "[" in part and "]" in part:
-            # Extract key and index/slice
-            key_part = part[: part.index("[")]
-            bracket_part = part[part.index("[") : part.rindex("]") + 1]
-
-            if key_part:
-                segments.append(PathSegment.key(key_part))
-
-            # Parse bracket content
-            bracket_content = bracket_part[1:-1]  # Remove [ ]
-            if bracket_content == "*":
-                segments.append(PathSegment.wildcard())
-            elif ":" in bracket_content:
-                # Slice
-                parts = bracket_content.split(":")
-                start = int(parts[0]) if parts[0] else None
-                end = int(parts[1]) if parts[1] else None
-                segments.append(PathSegment.slice(start, end))
-            else:
-                # Index
-                segments.append(PathSegment.index(int(bracket_content)))
-        else:
-            # Simple key
-            segments.append(PathSegment.key(part))
-
-    return segments

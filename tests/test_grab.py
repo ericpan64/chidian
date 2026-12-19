@@ -123,6 +123,16 @@ class TestGrabEdgeCases:
         ]
         assert result == expected
 
+    def test_fan_out_always_returns_a_list(self, deep_nested_list: list[Any]):
+        one = {"users": [{"name": "a"}]}
+        assert grab(one, "users[*].name") == ["a"]
+        assert grab(one, "users.name") == ["a"]
+        # The last fixture row has a single nested dict; fan-out still returns a list.
+        assert grab(deep_nested_list, "[3].patient.list_of_dicts[*].num") == [7]
+        bundle = {"entry": [{"resource": {"id": "only"}}]}
+        assert grab(bundle, "entry[*].resource") == [{"id": "only"}]
+        assert grab(bundle, "entry[*].resource.id") == ["only"]
+
     def test_type_mismatches(self):
         """Test behavior when accessing wrong types."""
         data = {"list": [1, 2, 3], "dict": {"key": "value"}}
@@ -150,3 +160,8 @@ class TestGrabIntegration:
             fhir_bundle, "entry[0].resource.component[0].valueQuantity.value"
         )
         assert systolic == 120
+
+
+def test_grab_apply_errors_propagate(simple_data):
+    with pytest.raises(ZeroDivisionError):
+        grab(simple_data, "data.patient.id", apply=lambda x: 1 / 0)

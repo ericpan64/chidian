@@ -34,7 +34,10 @@ def process_output(data: Any, remove_empty: bool = True) -> Any:
 
     Returns:
         Processed data with DROPs applied, KEEPs unwrapped, and empties removed.
+        None if a DROP removes the top-level value itself.
     """
+    if data is DROP.THIS_OBJECT:
+        return None
     try:
         return _process_value(data, remove_empty)
     except _DropSignal as signal:
@@ -42,13 +45,7 @@ def process_output(data: Any, remove_empty: bool = True) -> Any:
             raise ValueError(
                 f"DROP level exceeds structure depth (levels remaining: {signal.levels})"
             )
-        # Top-level container was dropped
-        if isinstance(data, dict):
-            return {}
-        elif isinstance(data, list):
-            return []
-        else:
-            return None
+        return None
 
 
 def _process_value(data: Any, remove_empty: bool) -> Any:

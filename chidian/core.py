@@ -41,7 +41,7 @@ def grab(
         grab(d, "user.name")           # Nested access
         grab(d, "items[0]")            # List index
         grab(d, "items[-1]")           # Negative index
-        grab(d, "users[*].name")       # Map over list
+        grab(d, "users[*].name")       # Map over list; always a list
     """
     strict = is_strict()
 
@@ -68,3 +68,40 @@ def grab(
         result = apply_functions(result, apply)
 
     return result
+
+
+def coalesce(
+    source: dict | list,
+    *paths: str,
+    default: Any = None,
+    apply: Callable | list[Callable] | None = None,
+) -> Any:
+    """
+    Return the first non-None value found at any of the given paths.
+
+    Examples:
+        coalesce(d, "recordedDate", "onsetDateTime")
+        coalesce(d, "name[0].text", "name[0].family", default="unknown")
+
+    Raises:
+        KeyError: In strict mode, if no path exists in the source.
+        ValueError: In strict mode, if a path has invalid syntax.
+
+    apply runs only on a found value, never on default.
+    """
+    if is_strict():
+        for path in paths:
+            parse_path(path)
+    any_exists = False
+    for path in paths:
+        try:
+            value = grab(source, path)
+        except (KeyError, IndexError, TypeError):
+            continue
+        any_exists = True
+        if value is not None:
+            return apply_functions(value, apply) if apply is not None else value
+
+    if is_strict() and not any_exists:
+        raise KeyError(f"None of the paths exist: {', '.join(paths)}")
+    return default

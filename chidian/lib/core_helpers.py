@@ -2,14 +2,19 @@
 Helper functions for core grab operations.
 """
 
-from typing import Any, Callable
+from typing import Any, Callable, Optional, cast
 
 from .parser import Path, PathSegmentType
 
 
 def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
-    """Traverse data structure according to path."""
+    """Traverse data structure according to path.
+
+    Paths that fan out over a list (`[*]`, or a key applied to a list) always
+    return a list, including when the list has one item.
+    """
     current = [data]
+    fanned_out = False
 
     for segment in path.segments:
         next_items: list[Any] = []
@@ -25,6 +30,7 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                 assert isinstance(segment.value, str)
                 result = _traverse_key(item, segment.value, strict)
                 if isinstance(item, list) and isinstance(result, list):
+                    fanned_out = True
                     next_items.extend(result)
                 else:
                     next_items.append(result)
@@ -35,14 +41,14 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                 next_items.append(result)
 
             elif segment.type == PathSegmentType.SLICE:
-                assert isinstance(segment.value, tuple)
-                start, end = segment.value
+                start, end = cast(tuple[Optional[int], Optional[int]], segment.value)
                 result = _traverse_slice(item, start, end, strict)
                 next_items.append(result)
 
             elif segment.type == PathSegmentType.WILDCARD:
                 result = _traverse_wildcard(item, strict)
                 if isinstance(result, list):
+                    fanned_out = True
                     next_items.extend(result)
                 else:
                     next_items.append(result)
@@ -52,8 +58,25 @@ def traverse_path(data: Any, path: Path, strict: bool = False) -> Any:
                 result = _traverse_tuple(item, segment.value, strict)
                 next_items.append(result)
 
+            elif segment.type == PathSegmentType.FILTER:
+                assert isinstance(segment.value, tuple)
+                field, value = segment.value
+                result = _traverse_wildcard(item, strict)
+                if isinstance(result, list):
+                    next_items.extend(
+                        x
+                        for x in result
+                        if isinstance(x, dict) and field in x and x[field] == value
+                    )
+
+        if segment.type == PathSegmentType.FILTER and not next_items:
+            # No list item matched: the value is absent, not an empty list
+            return None
+
         current = next_items
 
+    if fanned_out:
+        return current
     if len(current) == 1:
         return current[0]
     return current
@@ -143,9 +166,5 @@ def apply_functions(value: Any, functions: Callable | list[Callable]) -> Any:
 
     current = value
     for func in functions:
-        try:
-            current = func(current)
-        except Exception:
-            return None
-
+        current = func(current)
     return current
