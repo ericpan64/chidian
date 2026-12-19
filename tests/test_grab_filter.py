@@ -97,13 +97,13 @@ def test_no_match_returns_none():
     assert grab(CONCEPTS, "[concept_id=0].name") is None
 
 
-def test_no_match_returns_none_in_mapping_context(strict=True):
+def test_no_match_returns_none_in_strict_mode():
     with mapping_context(strict=True):
         assert grab(CONDITION, 'code.coding[system="http://loinc.org"].code') is None
         assert grab(CONCEPTS, "[concept_id=0].name") is None
 
 
-def test_items_missing_field_or_not_dicts_are_skipped_in_mapping_context(strict=True):
+def test_items_missing_field_or_not_dicts_are_skipped_in_strict_mode():
     data = {
         "coding": [
             {"code": "no-system"},
